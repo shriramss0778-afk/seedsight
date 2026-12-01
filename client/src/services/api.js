@@ -634,88 +634,407 @@ class TelemetrySocket {
 
 export const socket = new TelemetrySocket();
 
-// ─── Seed Quality Management API ─────────────────────────────────────────────
+// ─── Seed Quality Management API (with persistent localStorage fallback) ───────
+
+const LS_SEED_THRESHOLDS = 'cvd_seed_thresholds_v1';
+const LS_SEEDS = 'cvd_seeds_v1';
+const LS_DEFECT_SESSIONS = 'cvd_defect_sessions_v1';
+
+const DEFAULT_THRESHOLDS = {
+  id: 'default-thresholds',
+  maxSurfaceRoughnessNm: 1.5,
+  maxScratchCount: 2,
+  maxEdgeChipUm: 25.0,
+  maxStrainBirefringence: 0.0005,
+  maxEpdPitsPerCm2: 1000.0,
+  minQualityScoreAccept: 85.0,
+  minQualityScoreProbe: 65.0,
+  updatedBy: 'System Admin',
+  updatedAt: new Date().toISOString(),
+};
+
+const DEFAULT_SEEDS = [
+  {
+    id: 'seed-demo-1',
+    seedCode: 'SEED-2026-001',
+    supplier: 'Element Six',
+    dimensionsMm: '10x10',
+    thicknessMm: 0.5,
+    orientation: '(100)',
+    grade: 'TYPE_IIa',
+    status: 'ACCEPTED',
+    decision: 'ACCEPT',
+    approvedBy: 'Dr. A. Sharma',
+    approvedAt: new Date().toISOString(),
+    reactorId: 'PL1-SEC1-CVD01',
+    batchId: 'BATCH-A12',
+    inspections: [{
+      id: 'insp-1',
+      inspectionType: 'PRE_GROWTH',
+      surfaceRoughnessNm: 0.65,
+      scratchCount: 0,
+      edgeChipUm: 8.5,
+      strainBirefringence: 0.00018,
+      strainPattern: 'UNIFORM',
+      etchPitCount: 310,
+      inspectedAreaCm2: 1.0,
+      epdPitsPerCm2: 310,
+      qualityScore: 96.4,
+      recommendedDecision: 'ACCEPT',
+      engineerDecision: 'ACCEPT',
+      approvedBy: 'Dr. A. Sharma',
+      inspectedAt: new Date().toISOString(),
+    }],
+    probeRuns: [],
+    auditLogs: [
+      { id: 'log-1', action: 'REGISTERED', actor: 'System', details: 'Seed SEED-2026-001 registered from Element Six', createdAt: new Date().toISOString() },
+      { id: 'log-2', action: 'DECISION_ACCEPT', actor: 'Dr. A. Sharma', details: 'Approved ACCEPT on PL1-SEC1-CVD01 (Batch BATCH-A12)', createdAt: new Date().toISOString() },
+    ],
+  },
+  {
+    id: 'seed-demo-2',
+    seedCode: 'SEED-2026-002',
+    supplier: 'IIa Technologies',
+    dimensionsMm: '8x8',
+    thicknessMm: 0.45,
+    orientation: '(100)',
+    grade: 'ELECTRONIC',
+    status: 'PROBE_GROWTH',
+    decision: 'PROBE_GROWTH',
+    approvedBy: 'R. Patel',
+    approvedAt: new Date().toISOString(),
+    reactorId: 'PL1-SEC1-CVD02',
+    batchId: 'BATCH-B04',
+    inspections: [{
+      id: 'insp-2',
+      inspectionType: 'PRE_GROWTH',
+      surfaceRoughnessNm: 1.4,
+      scratchCount: 2,
+      edgeChipUm: 22.0,
+      strainBirefringence: 0.00042,
+      strainPattern: 'RADIAL',
+      etchPitCount: 890,
+      inspectedAreaCm2: 1.0,
+      epdPitsPerCm2: 890,
+      qualityScore: 76.2,
+      recommendedDecision: 'PROBE_GROWTH',
+      engineerDecision: 'PROBE_GROWTH',
+      approvedBy: 'R. Patel',
+      inspectedAt: new Date().toISOString(),
+    }],
+    probeRuns: [{
+      id: 'probe-1',
+      reactorId: 'PL1-SEC1-CVD02',
+      batchId: 'BATCH-B04',
+      targetThicknessUm: 150,
+      growthRateUmHr: 12.5,
+      durationHours: 12.0,
+      status: 'IN_PROGRESS',
+      startedAt: new Date().toISOString(),
+    }],
+    auditLogs: [
+      { id: 'log-3', action: 'REGISTERED', actor: 'System', details: 'Seed SEED-2026-002 registered from IIa Technologies', createdAt: new Date().toISOString() },
+      { id: 'log-4', action: 'DECISION_PROBE_GROWTH', actor: 'R. Patel', details: 'Assigned to Probe Growth on PL1-SEC1-CVD02', createdAt: new Date().toISOString() },
+    ],
+  },
+  {
+    id: 'seed-demo-3',
+    seedCode: 'SEED-2026-003',
+    supplier: 'Sumitomo Electric',
+    dimensionsMm: '10x10',
+    thicknessMm: 0.5,
+    orientation: '(100)',
+    grade: 'TYPE_Ib',
+    status: 'REJECTED',
+    decision: 'REJECT',
+    approvedBy: 'Dr. A. Sharma',
+    approvedAt: new Date().toISOString(),
+    inspections: [{
+      id: 'insp-3',
+      inspectionType: 'PRE_GROWTH',
+      surfaceRoughnessNm: 2.3,
+      scratchCount: 5,
+      edgeChipUm: 44.0,
+      strainBirefringence: 0.00095,
+      strainPattern: 'LOCALIZED',
+      etchPitCount: 2150,
+      inspectedAreaCm2: 1.0,
+      epdPitsPerCm2: 2150,
+      qualityScore: 41.5,
+      recommendedDecision: 'REJECT',
+      engineerDecision: 'REJECT',
+      approvedBy: 'Dr. A. Sharma',
+      inspectedAt: new Date().toISOString(),
+    }],
+    probeRuns: [],
+    auditLogs: [
+      { id: 'log-5', action: 'REGISTERED', actor: 'System', details: 'Seed SEED-2026-003 registered from Sumitomo Electric', createdAt: new Date().toISOString() },
+      { id: 'log-6', action: 'DECISION_REJECT', actor: 'Dr. A. Sharma', details: 'Rejected due to high EPD (2150 pits/cm2) and edge chipping', createdAt: new Date().toISOString() },
+    ],
+  },
+];
+
+const DEFAULT_DEFECT_SESSIONS = [
+  {
+    id: 'sess-demo-1',
+    stoneId: 'STONE-2026-101',
+    seedId: 'SEED-2026-001',
+    batchId: 'BATCH-A12',
+    reactorId: 'PL1-SEC1-CVD01',
+    imagingMode: 'DARK_FIELD',
+    fovWidthMm: 10,
+    fovHeightMm: 10,
+    sampleAreaCm2: 1.0,
+    growthRateUmHr: 12.5,
+    totalGrowthHours: 40.0,
+    totalDefects: 3,
+    epdPitsPerCm2: 3.0,
+    totalDefectAreaMm2: 0.000754,
+    areaFractionPct: 0.0008,
+    qualityGrade: 'A',
+    inspectorName: 'Dr. A. Sharma',
+    defects: [
+      { id: 'def-1', defectType: 'ETCH_PIT', sizeUm: 16, areaUm2: 201.06, posXMm: 2.4, posYMm: 3.1, depthUm: 50.0, estimatedFormationTimeHr: 36.0, severity: 'LOW' },
+      { id: 'def-2', defectType: 'DISLOCATION', sizeUm: 22, areaUm2: 380.13, posXMm: 6.8, posYMm: 4.5, depthUm: 125.0, estimatedFormationTimeHr: 30.0, severity: 'MEDIUM' },
+      { id: 'def-3', defectType: 'INCLUSION', sizeUm: 14, areaUm2: 153.94, posXMm: 5.1, posYMm: 7.9, depthUm: 25.0, estimatedFormationTimeHr: 38.0, severity: 'LOW' },
+    ],
+  },
+  {
+    id: 'sess-demo-2',
+    stoneId: 'STONE-2026-102',
+    seedId: 'SEED-2026-002',
+    batchId: 'BATCH-B04',
+    reactorId: 'PL1-SEC1-CVD02',
+    imagingMode: 'CROSS_POLARIZED',
+    fovWidthMm: 10,
+    fovHeightMm: 10,
+    sampleAreaCm2: 1.0,
+    growthRateUmHr: 12.0,
+    totalGrowthHours: 36.0,
+    totalDefects: 2,
+    epdPitsPerCm2: 2.0,
+    totalDefectAreaMm2: 0.001256,
+    areaFractionPct: 0.0013,
+    qualityGrade: 'A',
+    inspectorName: 'R. Patel',
+    defects: [
+      { id: 'def-4', defectType: 'STACKING_FAULT', sizeUm: 28, areaUm2: 615.75, posXMm: 3.9, posYMm: 2.2, depthUm: 144.0, estimatedFormationTimeHr: 24.0, severity: 'HIGH' },
+      { id: 'def-5', defectType: 'ETCH_PIT', sizeUm: 28, areaUm2: 615.75, posXMm: 7.2, posYMm: 6.4, depthUm: 60.0, estimatedFormationTimeHr: 31.0, severity: 'MEDIUM' },
+    ],
+  },
+];
+
+function lsGet(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) return JSON.parse(raw);
+    localStorage.setItem(key, JSON.stringify(fallback));
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function lsSet(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
 
 export async function getSeedThresholds() {
-  return safeFetch(`${API_BASE_URL}/seed-quality/thresholds`, {}, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/seed-quality/thresholds`, {}, 3000);
+  } catch {
+    return lsGet(LS_SEED_THRESHOLDS, DEFAULT_THRESHOLDS);
+  }
 }
 
 export async function updateSeedThresholds(payload) {
-  return safeFetch(`${API_BASE_URL}/seed-quality/thresholds`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/seed-quality/thresholds`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }, 3000);
+  } catch {
+    const updated = { ...lsGet(LS_SEED_THRESHOLDS, DEFAULT_THRESHOLDS), ...payload, updatedAt: new Date().toISOString() };
+    lsSet(LS_SEED_THRESHOLDS, updated);
+    return updated;
+  }
 }
 
 export async function getSeeds(params = {}) {
-  const qs = new URLSearchParams(params).toString();
-  return safeFetch(`${API_BASE_URL}/seed-quality/seeds${qs ? `?${qs}` : ''}`, {}, 5000);
+  try {
+    const qs = new URLSearchParams(params).toString();
+    return await safeFetch(`${API_BASE_URL}/seed-quality/seeds${qs ? `?${qs}` : ''}`, {}, 3000);
+  } catch {
+    return lsGet(LS_SEEDS, DEFAULT_SEEDS);
+  }
 }
 
 export async function registerSeed(payload) {
-  return safeFetch(`${API_BASE_URL}/seed-quality/seeds`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/seed-quality/seeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }, 3000);
+  } catch {
+    const seeds = lsGet(LS_SEEDS, DEFAULT_SEEDS);
+    const created = { id: `seed-${Date.now()}`, ...payload, status: 'REGISTERED', inspections: [], probeRuns: [], auditLogs: [] };
+    lsSet(LS_SEEDS, [created, ...seeds]);
+    return created;
+  }
 }
 
 export async function inspectSeed(seedId, payload) {
-  return safeFetch(`${API_BASE_URL}/seed-quality/seeds/${seedId}/inspect`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/seed-quality/seeds/${seedId}/inspect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }, 3000);
+  } catch {
+    const seeds = lsGet(LS_SEEDS, DEFAULT_SEEDS);
+    const epd = Number(payload.inspectedAreaCm2) > 0 ? Number(payload.etchPitCount) / Number(payload.inspectedAreaCm2) : 0;
+    const score = Math.max(0, Math.min(100, parseFloat((100 - epd / 50 - Number(payload.scratchCount) * 4).toFixed(1))));
+    const rec = score >= 85 ? 'ACCEPT' : score >= 65 ? 'PROBE_GROWTH' : 'REJECT';
+    const inspection = { id: `insp-${Date.now()}`, ...payload, epdPitsPerCm2: epd, qualityScore: score, recommendedDecision: rec, inspectedAt: new Date().toISOString() };
+    const updatedSeeds = seeds.map((s) => s.id === seedId ? {
+      ...s,
+      status: 'INSPECTED',
+      inspections: [inspection, ...(s.inspections || [])],
+      auditLogs: [{ id: `log-${Date.now()}`, action: `${payload.inspectionType}_INSPECTION`, actor: payload.actor || 'Lead Engineer', details: `Score: ${score}/100, EPD: ${epd} pits/cm²`, createdAt: new Date().toISOString() }, ...(s.auditLogs || [])],
+    } : s);
+    lsSet(LS_SEEDS, updatedSeeds);
+    return { inspection, seed: updatedSeeds.find((s) => s.id === seedId) };
+  }
 }
 
 export async function approveSeedDecision(seedId, payload) {
-  return safeFetch(`${API_BASE_URL}/seed-quality/seeds/${seedId}/decision`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/seed-quality/seeds/${seedId}/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }, 3000);
+  } catch {
+    const seeds = lsGet(LS_SEEDS, DEFAULT_SEEDS);
+    const statusMap = { ACCEPT: 'ACCEPTED', PROBE_GROWTH: 'PROBE_GROWTH', REJECT: 'REJECTED' };
+    const updatedSeeds = seeds.map((s) => s.id === seedId ? {
+      ...s,
+      status: statusMap[payload.decision],
+      decision: payload.decision,
+      approvedBy: payload.approvedBy,
+      approvedAt: new Date().toISOString(),
+      auditLogs: [{ id: `log-${Date.now()}`, action: `DECISION_${payload.decision}`, actor: payload.approvedBy, details: `Approved ${payload.decision}`, createdAt: new Date().toISOString() }, ...(s.auditLogs || [])],
+    } : s);
+    lsSet(LS_SEEDS, updatedSeeds);
+    return updatedSeeds.find((s) => s.id === seedId);
+  }
 }
 
 export async function completeProbeRun(runId, payload) {
-  return safeFetch(`${API_BASE_URL}/seed-quality/probe-runs/${runId}/complete`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/seed-quality/probe-runs/${runId}/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }, 3000);
+  } catch {
+    const seeds = lsGet(LS_SEEDS, DEFAULT_SEEDS);
+    let targetSeed = null;
+    const updatedSeeds = seeds.map((s) => {
+      if (!s.probeRuns?.some((r) => r.id === runId)) return s;
+      const updated = {
+        ...s,
+        probeRuns: s.probeRuns.map((r) => r.id === runId ? { ...r, ...payload, status: payload.postProbeResult === 'PASS' ? 'COMPLETED' : 'FAILED' } : r),
+      };
+      targetSeed = updated;
+      return updated;
+    });
+    lsSet(LS_SEEDS, updatedSeeds);
+    return targetSeed;
+  }
 }
 
-// ─── Defect Counting & Analysis API ──────────────────────────────────────────
+// ─── Defect Counting & Analysis API (with persistent localStorage fallback) ───
 
 export async function getDefectSessions(params = {}) {
-  const qs = new URLSearchParams(params).toString();
-  return safeFetch(`${API_BASE_URL}/defect-counting/sessions${qs ? `?${qs}` : ''}`, {}, 5000);
+  try {
+    const qs = new URLSearchParams(params).toString();
+    return await safeFetch(`${API_BASE_URL}/defect-counting/sessions${qs ? `?${qs}` : ''}`, {}, 3000);
+  } catch {
+    return lsGet(LS_DEFECT_SESSIONS, DEFAULT_DEFECT_SESSIONS);
+  }
 }
 
 export async function createDefectSession(payload) {
-  return safeFetch(`${API_BASE_URL}/defect-counting/sessions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/defect-counting/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }, 3000);
+  } catch {
+    const sessions = lsGet(LS_DEFECT_SESSIONS, DEFAULT_DEFECT_SESSIONS);
+    const created = { id: `sess-${Date.now()}`, ...payload, totalDefects: 0, epdPitsPerCm2: 0, areaFractionPct: 0, qualityGrade: 'PENDING', defects: [] };
+    lsSet(LS_DEFECT_SESSIONS, [created, ...sessions]);
+    return created;
+  }
 }
 
 export async function addDefectRecord(sessionId, payload) {
-  return safeFetch(`${API_BASE_URL}/defect-counting/sessions/${sessionId}/defects`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/defect-counting/sessions/${sessionId}/defects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }, 3000);
+  } catch {
+    const sessions = lsGet(LS_DEFECT_SESSIONS, DEFAULT_DEFECT_SESSIONS);
+    const updatedSessions = sessions.map((s) => {
+      if (s.id !== sessionId) return s;
+      const size = Number(payload.sizeUm) || 10;
+      const areaUm2 = parseFloat((Math.PI * Math.pow(size / 2, 2)).toFixed(2));
+      const depth = Number(payload.depthUm) || 0;
+      const estTime = parseFloat(Math.max(0, (s.totalGrowthHours || 40) - depth / (s.growthRateUmHr || 12.5)).toFixed(2));
+      const newDefect = { id: `def-${Date.now()}`, ...payload, sizeUm: size, areaUm2, depthUm: depth, estimatedFormationTimeHr: estTime };
+      const defects = [newDefect, ...(s.defects || [])];
+      const epd = parseFloat((defects.length / (s.sampleAreaCm2 || 1)).toFixed(2));
+      return { ...s, defects, totalDefects: defects.length, epdPitsPerCm2: epd };
+    });
+    lsSet(LS_DEFECT_SESSIONS, updatedSessions);
+    return updatedSessions.find((s) => s.id === sessionId);
+  }
 }
 
 export async function deleteDefectRecord(sessionId, defectId) {
-  return safeFetch(`${API_BASE_URL}/defect-counting/sessions/${sessionId}/defects/${defectId}`, {
-    method: 'DELETE',
-  }, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/defect-counting/sessions/${sessionId}/defects/${defectId}`, {
+      method: 'DELETE',
+    }, 3000);
+  } catch {
+    const sessions = lsGet(LS_DEFECT_SESSIONS, DEFAULT_DEFECT_SESSIONS);
+    const updatedSessions = sessions.map((s) => {
+      if (s.id !== sessionId) return s;
+      const defects = (s.defects || []).filter((d) => d.id !== defectId);
+      const epd = parseFloat((defects.length / (s.sampleAreaCm2 || 1)).toFixed(2));
+      return { ...s, defects, totalDefects: defects.length, epdPitsPerCm2: epd };
+    });
+    lsSet(LS_DEFECT_SESSIONS, updatedSessions);
+    return updatedSessions.find((s) => s.id === sessionId);
+  }
 }
 
 export async function generateDefectReport(sessionId) {
-  return safeFetch(`${API_BASE_URL}/defect-counting/sessions/${sessionId}/report`, {
-    method: 'POST',
-  }, 5000);
+  try {
+    return await safeFetch(`${API_BASE_URL}/defect-counting/sessions/${sessionId}/report`, {
+      method: 'POST',
+    }, 3000);
+  } catch {
+    const sessions = lsGet(LS_DEFECT_SESSIONS, DEFAULT_DEFECT_SESSIONS);
+    const s = sessions.find((x) => x.id === sessionId);
+    return { report: { title: `Defect Quality Report — ${s?.stoneId || sessionId}` } };
+  }
 }
