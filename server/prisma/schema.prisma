@@ -1,0 +1,295 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model SystemSettings {
+  id                        String   @id @default(uuid())
+  electricityCost           Float    @default(0.12)
+  gasCostCh4PerSccm         Float    @default(0.045)
+  gasCostH2PerSccm          Float    @default(0.012)
+  energyEfficiencyTarget    Float    @default(90.0)
+  maxAcceptableEnergyPerCt  Float    @default(8.5)
+  optimizationTargetPercent Float    @default(10.0)
+  tempWarningThreshold      Float    @default(860.0)
+  tempCriticalThreshold     Float    @default(880.0)
+  pressureWarningThreshold  Float    @default(20.0)
+  pressureCriticalThreshold Float    @default(22.0)
+  rfPowerWarningThreshold   Float    @default(35.0)
+  rfPowerCriticalThreshold  Float    @default(38.0)
+  ch4FlowWarningThreshold   Float    @default(18.0)
+  ch4FlowCriticalThreshold  Float    @default(22.0)
+  h2FlowWarningThreshold    Float    @default(350.0)
+  h2FlowCriticalThreshold   Float    @default(380.0)
+  mfcDeviationThreshold     Float    @default(5.0) // % deviation
+  forecastHorizon           Int      @default(24) // hours
+  updatedAt                 DateTime @updatedAt
+}
+
+model Reactor {
+  id              String         @id @default(uuid())
+  name            String         @unique
+  status          String         @default("IDLE") // RUNNING, IDLE, WARNING, CRITICAL, OFFLINE, MAINTENANCE
+  model           String
+  location        String
+  recipe          String
+  installedAt     DateTime
+  lastMaintenance DateTime
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  telemetry       Telemetry[]
+  anomalies       Anomaly[]
+  recommendations Recommendation[]
+  config          ReactorConfig?
+}
+
+model ReactorConfig {
+  id              String   @id @default(uuid())
+  reactorId       String   @unique
+  reactor         Reactor  @relation(fields: [reactorId], references: [id])
+  minTemp         Float    @default(800.0)
+  maxTemp         Float    @default(850.0)
+  minPress        Float    @default(15.0)
+  maxPress        Float    @default(18.0)
+  minPower        Float    @default(25.0)
+  maxPower        Float    @default(30.0)
+  targetCh4Flow   Float    @default(15.0) // sccm
+  targetH2Flow    Float    @default(300.0) // sccm
+  targetCh4H2Ratio Float   @default(0.05) // CH4/H2 ratio target
+  mfcCh4Calibration Float  @default(1.0)
+  mfcH2Calibration  Float  @default(1.0)
+  targetProd      Float    @default(2.5) // µm/h
+  updatedAt       DateTime @updatedAt
+}
+
+model Telemetry {
+  id               String   @id @default(uuid())
+  reactorId        String
+  reactor          Reactor  @relation(fields: [reactorId], references: [id])
+  timestamp        DateTime @default(now())
+  temperature      Float
+  pressure         Float
+  rfPower          Float
+  methaneFlow      Float
+  hydrogenFlow     Float
+  ch4SetPoint      Float    @default(15.0)
+  h2SetPoint       Float    @default(300.0)
+  mfcCh4Reading    Float    @default(15.0)
+  mfcH2Reading     Float    @default(300.0)
+  mfcDeviationPct  Float    @default(0.0)
+  linePressureCh4  Float    @default(2.4) // bar
+  linePressureH2   Float    @default(3.8) // bar
+  valveStateCh4    String   @default("OPEN") // OPEN, THROTTLED, CLOSED
+  valveStateH2     String   @default("OPEN")
+  gasConsumptionTotal Float @default(315.0) // sccm combined
+  energyConsumption Float
+  energyIntensity  Float
+  growthRate       Float
+  productionRate   Float
+  qualityScore     Float
+  chamberHealth    Float
+
+  @@index([reactorId, timestamp])
+}
+
+model Anomaly {
+  id            String   @id @default(uuid())
+  reactorId     String
+  reactor       Reactor  @relation(fields: [reactorId], references: [id])
+  category      String   @default("PROCESS") // PROCESS, GAS, THERMAL, ELECTRICAL, VACUUM
+  parameter     String
+  expectedValue Float
+  actualValue   Float
+  deviation     Float
+  severity      String   // INFO, WARNING, CRITICAL
+  confidence    Float
+  possibleCause String?
+  status        String   @default("OPEN") // OPEN, ACKNOWLEDGED, RESOLVED
+  detectedAt    DateTime @default(now())
+}
+
+model Recommendation {
+  id               String   @id @default(uuid())
+  reactorId        String
+  reactor          Reactor  @relation(fields: [reactorId], references: [id])
+  category         String   @default("GENERAL") // GENERAL, GAS_DELIVERY, RECIPE, ENERGY
+  parameter        String
+  currentValue     Float
+  recommendedValue Float
+  unit             String   @default("")
+  gasImpact        Float    @default(0.0) // % gas change
+  energyImpact     Float
+  productionImpact Float
+  qualityImpact    Float
+  confidence       Float
+  reason           String
+  status           String   @default("PENDING") // PENDING, APPLIED, DISMISSED
+  createdAt        DateTime @default(now())
+}
+
+model Forecast {
+  id          String   @id @default(uuid())
+  type        String   // ENERGY, PRODUCTION, COST, GAS_CH4, GAS_H2, GAS_TOTAL
+  timestamp   DateTime
+  prediction  Float
+  confidence  Float
+  createdAt   DateTime @default(now())
+}
+
+model Simulation {
+  id               String   @id @default(uuid())
+  inputs           String
+  predictedProd    Float
+  predictedEnergy  Float
+  predictedQuality Float
+  predictedGasCh4  Float    @default(15.0)
+  predictedGasH2   Float    @default(300.0)
+  estimatedGasCost Float    @default(25.0)
+  estimatedCost    Float
+  energyChangePct  Float
+  gasChangePct     Float    @default(0.0)
+  prodChangePct    Float
+  qualChangePct    Float
+  createdAt        DateTime @default(now())
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  type        String   // FLEET, ENERGY, REACTOR, ANOMALY, OPTIMIZATION, PRODUCTION, GAS_INTELLIGENCE
+  title       String
+  data        String
+  generatedAt DateTime @default(now())
+}
+
+// ── MODULE 1: SEED QUALITY MANAGEMENT ─────────────────────────────────────────
+
+model SeedThresholdConfig {
+  id                      String   @id @default(uuid())
+  maxSurfaceRoughnessNm   Float    @default(1.5)
+  maxScratchCount         Int      @default(2)
+  maxEdgeChipUm           Float    @default(25.0)
+  maxStrainBirefringence  Float    @default(0.0005)
+  maxEpdPitsPerCm2        Float    @default(1000.0)
+  minQualityScoreAccept   Float    @default(85.0)
+  minQualityScoreProbe    Float    @default(65.0)
+  updatedBy               String   @default("System Admin")
+  updatedAt               DateTime @updatedAt
+}
+
+model Seed {
+  id               String           @id @default(uuid())
+  seedCode         String           @unique
+  supplier         String
+  dimensionsMm     String           @default("10x10")
+  thicknessMm      Float            @default(0.5)
+  orientation      String           @default("(100)")
+  grade            String           @default("TYPE_IIa")
+  status           String           @default("REGISTERED") // REGISTERED, INSPECTED, ACCEPTED, PROBE_GROWTH, REJECTED
+  decision         String?          // ACCEPT, PROBE_GROWTH, REJECT
+  approvedBy       String?
+  approvedAt       DateTime?
+  reactorId        String?
+  batchId          String?
+  notes            String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  inspections      SeedInspection[]
+  probeRuns        ProbeGrowthRun[]
+  auditLogs        SeedAuditLog[]
+}
+
+model SeedInspection {
+  id                  String   @id @default(uuid())
+  seedId              String
+  seed                Seed     @relation(fields: [seedId], references: [id], onDelete: Cascade)
+  inspectionType      String   @default("PRE_GROWTH") // PRE_GROWTH, POST_PROBE
+  surfaceRoughnessNm  Float
+  scratchCount        Int
+  edgeChipUm          Float
+  strainBirefringence Float
+  strainPattern       String   @default("UNIFORM") // UNIFORM, RADIAL, CROSS_HATCH, LOCALIZED
+  etchPitCount        Int
+  inspectedAreaCm2    Float    @default(1.0)
+  epdPitsPerCm2       Float
+  qualityScore        Float
+  recommendedDecision String   // ACCEPT, PROBE_GROWTH, REJECT
+  engineerDecision    String?  // ACCEPT, PROBE_GROWTH, REJECT
+  approvedBy          String?
+  notes               String?
+  inspectedAt         DateTime @default(now())
+}
+
+model ProbeGrowthRun {
+  id                String    @id @default(uuid())
+  seedId            String
+  seed              Seed      @relation(fields: [seedId], references: [id], onDelete: Cascade)
+  reactorId         String
+  batchId           String
+  targetThicknessUm Float     @default(150.0)
+  actualThicknessUm Float?
+  growthRateUmHr    Float     @default(12.5)
+  durationHours     Float     @default(12.0)
+  status            String    @default("IN_PROGRESS") // IN_PROGRESS, COMPLETED, FAILED
+  postProbeResult   String?   // PASS, FAIL
+  notes             String?
+  startedAt         DateTime  @default(now())
+  completedAt       DateTime?
+}
+
+model SeedAuditLog {
+  id        String   @id @default(uuid())
+  seedId    String
+  seed      Seed     @relation(fields: [seedId], references: [id], onDelete: Cascade)
+  action    String
+  actor     String
+  details   String
+  createdAt DateTime @default(now())
+}
+
+// ── MODULE 2: DEFECT COUNTING & ANALYSIS ──────────────────────────────────────
+
+model DefectAnalysisSession {
+  id                 String         @id @default(uuid())
+  stoneId            String
+  seedId             String?
+  batchId            String
+  reactorId          String
+  imagingMode        String         @default("DARK_FIELD") // DARK_FIELD, BRIGHT_FIELD, UV, FLUORESCENCE, CROSS_POLARIZED
+  imageName          String?
+  imageDataUrl       String?
+  fovWidthMm         Float          @default(10.0)
+  fovHeightMm        Float          @default(10.0)
+  sampleAreaCm2      Float          @default(1.0)
+  growthRateUmHr     Float          @default(12.5)
+  totalGrowthHours   Float          @default(40.0)
+  totalDefects       Int            @default(0)
+  epdPitsPerCm2      Float          @default(0.0)
+  totalDefectAreaMm2 Float          @default(0.0)
+  areaFractionPct    Float          @default(0.0)
+  qualityGrade       String         @default("PENDING") // A, B, C, REJECT, PENDING
+  inspectorName      String         @default("Lead Engineer")
+  notes              String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  defects            DefectRecord[]
+}
+
+model DefectRecord {
+  id                       String                @id @default(uuid())
+  sessionId                String
+  session                  DefectAnalysisSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  defectType               String                // ETCH_PIT, DISLOCATION, INCLUSION, CRACK, STACKING_FAULT, TWIN, SURFACE_SCRATCH
+  sizeUm                   Float
+  areaUm2                  Float
+  posXMm                   Float
+  posYMm                   Float
+  depthUm                  Float                 @default(0.0)
+  estimatedFormationTimeHr Float                 @default(0.0)
+  severity                 String                @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  notes                    String?
+  createdAt                DateTime              @default(now())
+}
