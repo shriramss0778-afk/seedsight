@@ -193,17 +193,17 @@ export default function SeedQualityManagement() {
   const latestInspection = selectedSeed?.inspections?.[0] || null;
 
   return (
-    <div className="p-6 space-y-6 max-w-[1600px] mx-auto">
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-6 max-w-[1600px] mx-auto">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--cvd-border)] pb-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-[var(--cvd-border)] pb-3 sm:pb-4">
         <div>
-          <span className="text-xs font-mono uppercase tracking-wider text-[var(--cvd-muted)]">
+          <span className="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-[var(--cvd-muted)]">
             Pre-Growth Qualification & Engineering Gate
           </span>
-          <h1 className="text-2xl font-bold text-[var(--cvd-charcoal)] mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold text-[var(--cvd-charcoal)] mt-0.5 sm:mt-1">
             Seed Quality Management
           </h1>
-          <p className="text-sm text-[var(--cvd-muted)] mt-0.5">
+          <p className="text-xs sm:text-sm text-[var(--cvd-muted)] mt-0.5">
             Register diamond seeds, inspect surface/strain/EPD metrics, and issue engineer-approved Accept, Probe Growth, or Reject decisions.
           </p>
         </div>
@@ -363,7 +363,7 @@ export default function SeedQualityManagement() {
             ) : filteredSeeds.length === 0 ? (
               <div className="text-sm text-[var(--cvd-muted)] py-8 text-center">No seeds found. Click "Register Seed" to add one.</div>
             ) : (
-              <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-[260px] lg:max-h-[600px] overflow-y-auto pr-1">
                 {filteredSeeds.map((seed) => (
                   <div
                     key={seed.id}
