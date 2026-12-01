@@ -636,9 +636,9 @@ export const socket = new TelemetrySocket();
 
 // ─── Seed Quality Management API (with persistent localStorage fallback) ───────
 
-const LS_SEED_THRESHOLDS = 'cvd_seed_thresholds_v1';
-const LS_SEEDS = 'cvd_seeds_v1';
-const LS_DEFECT_SESSIONS = 'cvd_defect_sessions_v1';
+const LS_SEED_THRESHOLDS = 'cvd_seed_thresholds_v2';
+const LS_SEEDS = 'cvd_seeds_v2';
+const LS_DEFECT_SESSIONS = 'cvd_defect_sessions_v2';
 
 const DEFAULT_THRESHOLDS = {
   id: 'default-thresholds',
@@ -772,6 +772,54 @@ const DEFAULT_SEEDS = [
       { id: 'log-6', action: 'DECISION_REJECT', actor: 'Dr. A. Sharma', details: 'Rejected due to high EPD (2150 pits/cm2) and edge chipping', createdAt: new Date().toISOString() },
     ],
   },
+  {
+    id: 'seed-demo-4',
+    seedCode: 'SEED-2026-004',
+    supplier: 'Element Six',
+    dimensionsMm: '10x10',
+    thicknessMm: 0.5,
+    orientation: '(100)',
+    grade: 'TYPE_IIa',
+    status: 'REGISTERED',
+    reactorId: 'PL1-SEC1-CVD03',
+    batchId: 'BATCH-C01',
+    inspections: [],
+    probeRuns: [],
+    auditLogs: [
+      { id: 'log-7', action: 'REGISTERED', actor: 'System', details: 'Seed SEED-2026-004 registered from Element Six', createdAt: new Date().toISOString() },
+    ],
+  },
+  {
+    id: 'seed-demo-5',
+    seedCode: 'SEED-2026-005',
+    supplier: 'IIa Technologies',
+    dimensionsMm: '9x9',
+    thicknessMm: 0.48,
+    orientation: '(100)',
+    grade: 'ELECTRONIC',
+    status: 'INSPECTED',
+    reactorId: 'PL1-SEC1-CVD01',
+    batchId: 'BATCH-C02',
+    inspections: [{
+      id: 'insp-5',
+      inspectionType: 'PRE_GROWTH',
+      surfaceRoughnessNm: 0.9,
+      scratchCount: 1,
+      edgeChipUm: 14.0,
+      strainBirefringence: 0.00025,
+      strainPattern: 'UNIFORM',
+      etchPitCount: 450,
+      inspectedAreaCm2: 1.0,
+      epdPitsPerCm2: 450,
+      qualityScore: 91.2,
+      recommendedDecision: 'ACCEPT',
+      inspectedAt: new Date().toISOString(),
+    }],
+    probeRuns: [],
+    auditLogs: [
+      { id: 'log-8', action: 'PRE_GROWTH_INSPECTION', actor: 'Lead Engineer', details: 'Score: 91.2/100, EPD: 450 pits/cm2, Recommended: ACCEPT', createdAt: new Date().toISOString() },
+    ],
+  },
 ];
 
 const DEFAULT_DEFECT_SESSIONS = [
@@ -820,6 +868,72 @@ const DEFAULT_DEFECT_SESSIONS = [
     defects: [
       { id: 'def-4', defectType: 'STACKING_FAULT', sizeUm: 28, areaUm2: 615.75, posXMm: 3.9, posYMm: 2.2, depthUm: 144.0, estimatedFormationTimeHr: 24.0, severity: 'HIGH' },
       { id: 'def-5', defectType: 'ETCH_PIT', sizeUm: 28, areaUm2: 615.75, posXMm: 7.2, posYMm: 6.4, depthUm: 60.0, estimatedFormationTimeHr: 31.0, severity: 'MEDIUM' },
+    ],
+  },
+  {
+    id: 'sess-demo-3',
+    stoneId: 'STONE-2026-103',
+    seedId: 'SEED-2026-004',
+    batchId: 'BATCH-C01',
+    reactorId: 'PL1-SEC1-CVD03',
+    imagingMode: 'BRIGHT_FIELD',
+    fovWidthMm: 10,
+    fovHeightMm: 10,
+    sampleAreaCm2: 1.0,
+    growthRateUmHr: 12.5,
+    totalGrowthHours: 40.0,
+    totalDefects: 1,
+    epdPitsPerCm2: 1.0,
+    totalDefectAreaMm2: 0.000177,
+    areaFractionPct: 0.0002,
+    qualityGrade: 'A',
+    inspectorName: 'Dr. A. Sharma',
+    defects: [
+      { id: 'def-6', defectType: 'SURFACE_SCRATCH', sizeUm: 15, areaUm2: 176.71, posXMm: 4.2, posYMm: 5.8, depthUm: 10.0, estimatedFormationTimeHr: 39.2, severity: 'LOW' },
+    ],
+  },
+  {
+    id: 'sess-demo-4',
+    stoneId: 'STONE-2026-104',
+    seedId: 'SEED-2026-005',
+    batchId: 'BATCH-C02',
+    reactorId: 'PL1-SEC1-CVD01',
+    imagingMode: 'UV',
+    fovWidthMm: 10,
+    fovHeightMm: 10,
+    sampleAreaCm2: 1.0,
+    growthRateUmHr: 12.5,
+    totalGrowthHours: 40.0,
+    totalDefects: 1,
+    epdPitsPerCm2: 1.0,
+    totalDefectAreaMm2: 0.000314,
+    areaFractionPct: 0.0003,
+    qualityGrade: 'A',
+    inspectorName: 'R. Patel',
+    defects: [
+      { id: 'def-7', defectType: 'DISLOCATION', sizeUm: 20, areaUm2: 314.16, posXMm: 3.1, posYMm: 6.5, depthUm: 80.0, estimatedFormationTimeHr: 33.6, severity: 'MEDIUM' },
+    ],
+  },
+  {
+    id: 'sess-demo-5',
+    stoneId: 'STONE-2026-105',
+    seedId: 'SEED-2026-001',
+    batchId: 'BATCH-A12',
+    reactorId: 'PL1-SEC1-CVD02',
+    imagingMode: 'FLUORESCENCE',
+    fovWidthMm: 10,
+    fovHeightMm: 10,
+    sampleAreaCm2: 1.0,
+    growthRateUmHr: 12.5,
+    totalGrowthHours: 40.0,
+    totalDefects: 1,
+    epdPitsPerCm2: 1.0,
+    totalDefectAreaMm2: 0.000254,
+    areaFractionPct: 0.0003,
+    qualityGrade: 'A',
+    inspectorName: 'Dr. A. Sharma',
+    defects: [
+      { id: 'def-8', defectType: 'TWIN', sizeUm: 18, areaUm2: 254.47, posXMm: 6.0, posYMm: 3.4, depthUm: 45.0, estimatedFormationTimeHr: 36.4, severity: 'LOW' },
     ],
   },
 ];
